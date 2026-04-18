@@ -1,0 +1,15 @@
+{
+  "name": "멀티 룰렛",
+  "short_name": "룰렛",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#111",
+  "theme_color": "#111",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
