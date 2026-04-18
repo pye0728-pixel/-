@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>멀티 룰렛</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+
+<style>
+body { margin:0; font-family:Arial; display:flex; flex-direction:column; }
+
+header {
+    background:#111; color:white; padding:10px; text-align:center;
+}
+
+.container { display:flex; flex-wrap:wrap; justify-content:center; }
+
+.roulette {
+    background:white; margin:10px; padding:10px;
+    border-radius:12px; width:300px;
+}
+
+canvas { width:100%; }
+
+button {
+    padding:12px; margin:5px;
+    font-size:16px; border-radius:8px;
+}
+
+input {
+    padding:10px; width:90%;
+}
+
+#history {
+    background:#222; color:white;
+    padding:10px; height:150px;
+    overflow-y:auto;
+}
+
+/* 팝업 */
+#winnerPopup {
+    position:fixed; top:0; left:0;
+    width:100%; height:100%;
+    background:rgba(0,0,0,0.8);
+    display:flex; justify-content:center; align-items:center;
+    visibility:hidden;
+}
+
+#winnerText {
+    background:white; padding:20px;
+    font-size:28px; border-radius:12px;
+    transform:scale(0.5);
+    transition:0.3s;
+}
+</style>
+</head>
+
+<body>
+
+<header>🎯 멀티 룰렛</header>
+
+<div style="text-align:center;">
+<input id="name" placeholder="룰렛 이름">
+<button onclick="addRoulette()">➕ 추가</button>
+<button onclick="spinAll()">🔥 전체 돌리기</button>
+<button onclick="resetAll()">♻️ 리셋</button>
+</div>
+
+<div class="container" id="container"></div>
+
+<div id="history"></div>
+
+<div id="winnerPopup">
+<div id="winnerText"></div>
+</div>
+
+<script>
+let roulettes=[], historyCount=1;
+
+function addRoulette(){
+ let name=document.getElementById("name").value;
+ if(!name) return;
+
+ let div=document.createElement("div");
+ div.className="roulette";
+
+ let canvas=document.createElement("canvas");
+ canvas.width=300; canvas.height=300;
+
+ let input=document.createElement("input");
+ let addBtn=document.createElement("button");
+ addBtn.innerText="항목 추가";
+
+ let delBtn=document.createElement("button");
+ delBtn.innerText="삭제";
+
+ let result=document.createElement("div");
+
+ div.append(name, canvas, input, addBtn, delBtn, result);
+ document.getElementById("container").appendChild(div);
+
+ let r={name,items:[],canvas,ctx:canvas.getContext("2d"),angle:0,spinning:false,resultEl:result};
+
+ addBtn.onclick=()=>{
+  if(!input.value) return;
+  r.items.push(input.value.trim());
+  input.value="";
+  draw(r);
+ };
+
+ delBtn.onclick=()=>{ r.items.pop(); draw(r); };
+
+ roulettes.push(r);
+}
+
+function draw(r){
+ let ctx=r.ctx;
+ ctx.clearRect(0,0,300,300);
+ if(r.items.length===0) return;
+
+ let arc=2*Math.PI/r.items.length;
+
+ for(let i=0;i<r.items.length;i++){
+  let start=i*arc+r.angle;
+  let end=start+arc;
+
+  ctx.beginPath();
+  ctx.moveTo(150,150);
+  ctx.arc(150,150,150,start,end);
+  ctx.fillStyle=`hsl(${i*360/r.items.length},70%,60%)`;
+  ctx.fill();
+
+  ctx.save();
+  ctx.translate(150,150);
+  ctx.rotate(start+arc/2);
+  ctx.fillText(r.items[i],60,0);
+  ctx.restore();
+ }
+}
+
+function spinAll(){
+ let results={}, done=0;
+
+ roulettes.forEach(r=>{
+  spin(r,(res)=>{
+   results[r.name]=res;
+   done++;
+   if(done===roulettes.length){
+    addHistory(results);
+    showWinner(results);
+   }
+  });
+ });
+}
+
+function spin(r,cb){
+ if(r.spinning||r.items.length===0) return;
+
+ r.spinning=true;
+ let speed=Math.random()*0.3+0.3;
+
+ function anim(){
+  speed*=0.97;
+  r.angle+=speed;
+  draw(r);
+
+  if(speed>0.002){
+   requestAnimationFrame(anim);
+  }else{
+   r.spinning=false;
+
+   let index=Math.floor(
+    r.items.length-(r.angle%(2*Math.PI))/(2*Math.PI)*r.items.length
+   )%r.items.length;
+
+   let res=r.items[index];
+   r.resultEl.innerText="🎯 "+res;
+   cb(res);
+  }
+ }
+ anim();
+}
+
+function addHistory(results){
+ let div=document.createElement("div");
+ div.innerHTML=`#${historyCount}<br>`+
+  Object.entries(results).map(([k,v])=>`${k} → ${v}`).join("<br>")+
+  "<hr>";
+
+ document.getElementById("history").prepend(div);
+ historyCount++;
+}
+
+function showWinner(results){
+ let text=Object.entries(results).map(([k,v])=>`${k} → ${v}`).join("\n");
+
+ let popup=document.getElementById("winnerPopup");
+ let box=document.getElementById("winnerText");
+
+ box.innerText=text;
+ popup.style.visibility="visible";
+
+ setTimeout(()=>box.style.transform="scale(1.2)",10);
+ setTimeout(()=>box.style.transform="scale(1)",300);
+
+ popup.onclick=()=>{
+  popup.style.visibility="hidden";
+  box.style.transform="scale(0.5)";
+ };
+}
+
+function resetAll(){
+ roulettes=[];
+ document.getElementById("container").innerHTML="";
+ document.getElementById("history").innerHTML="";
+ historyCount=1;
+}
+</script>
+
+</body>
+</html>{
+  "name": "멀티 룰렛",
+  "short_name": "룰렛",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#111",
+  "theme_color": "#111",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
